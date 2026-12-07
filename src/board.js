@@ -8,6 +8,13 @@ export const COLUMNS = [
 
 export const PRIORITIES = ['low', 'medium', 'high'];
 
+/** The columns either side of `id`, used to name the ‹ › buttons ("Move … to Done"). */
+export function adjacentColumns(id) {
+  const position = COLUMNS.findIndex((c) => c.id === id);
+  if (position === -1) return { previous: undefined, next: undefined };
+  return { previous: COLUMNS[position - 1], next: COLUMNS[position + 1] };
+}
+
 let counter = 0;
 export const uid = () =>
   `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
