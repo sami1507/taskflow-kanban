@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reducer, seed, stats, matches } from './board.js';
+import { adjacentColumns, reducer, seed, stats, matches } from './board.js';
 
 const board = () => {
   const state = { cards: {}, order: { todo: [], doing: [], done: [] } };
@@ -81,4 +81,17 @@ test('matches searches title, description and tag', () => {
   assert.ok(matches(card, 'safari'));
   assert.ok(matches(card, 'auth'));
   assert.ok(!matches(card, 'payments'));
+});
+
+test('adjacentColumns names the columns either side, and none past the ends', () => {
+  assert.deepEqual(
+    [adjacentColumns('todo').previous, adjacentColumns('todo').next?.title],
+    [undefined, 'In Progress'],
+  );
+  assert.deepEqual(
+    [adjacentColumns('doing').previous?.title, adjacentColumns('doing').next?.title],
+    ['To Do', 'Done'],
+  );
+  assert.deepEqual([adjacentColumns('done').previous?.title, adjacentColumns('done').next], ['In Progress', undefined]);
+  assert.deepEqual(adjacentColumns('nope'), { previous: undefined, next: undefined });
 });

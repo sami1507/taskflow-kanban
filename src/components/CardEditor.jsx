@@ -17,6 +17,9 @@ export default function CardEditor({ card, onSave, onClose }) {
   const submit = (event) => {
     event.preventDefault();
     if (!title.trim()) return;
+    // Close the native dialog first so the browser hands focus back to the
+    // button that opened it; unmounting an open dialog drops focus on <body>.
+    dialogRef.current?.close();
     onSave({
       title: title.trim(),
       description: description.trim(),
@@ -29,11 +32,12 @@ export default function CardEditor({ card, onSave, onClose }) {
     <dialog
       ref={dialogRef}
       className="editor"
+      aria-labelledby="editor-title"
       onClose={onClose}
       onClick={(event) => event.target === dialogRef.current && dialogRef.current.close()}
     >
       <form onSubmit={submit}>
-        <h2>{card ? 'Edit card' : 'New card'}</h2>
+        <h2 id="editor-title">{card ? 'Edit card' : 'New card'}</h2>
 
         <label>
           Title

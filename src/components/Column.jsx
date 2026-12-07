@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { adjacentColumns } from '../board.js';
 import Card from './Card.jsx';
 
 export default function Column({
@@ -15,7 +17,19 @@ export default function Column({
   onEdit,
   onDelete,
   onMove,
+  focusRequest,
+  onFocusHandled,
 }) {
+  const headingRef = useRef(null);
+  const { previous, next } = adjacentColumns(column.id);
+
+  useEffect(() => {
+    if (focusRequest?.kind === 'column' && focusRequest.column === column.id) {
+      headingRef.current?.focus();
+      onFocusHandled();
+    }
+  }, [focusRequest, column.id, onFocusHandled]);
+
   const isOver = dragId && dropTarget?.col === column.id;
   const lineAt = (index) => isOver && dropTarget.index === index;
 
@@ -31,6 +45,7 @@ export default function Column({
     <section
       className={`column${isOver ? ' is-over' : ''}`}
       data-column={column.id}
+      aria-labelledby={`column-${column.id}`}
       onDragOver={handleDragOver}
       onDrop={(event) => {
         event.preventDefault();
@@ -38,10 +53,12 @@ export default function Column({
       }}
     >
       <header className="column-header">
-        <h2>
+        <h2 id={`column-${column.id}`} ref={headingRef} tabIndex={-1}>
           <span aria-hidden="true">{column.emoji}</span> {column.title}
         </h2>
-        <span className="count">{cardIds.length}</span>
+        <span className="count">
+          {cardIds.length} <span className="visually-hidden">{cardIds.length === 1 ? 'card' : 'cards'}</span>
+        </span>
       </header>
 
       <div className="column-body">
@@ -52,8 +69,12 @@ export default function Column({
               card={cards[id]}
               dimmed={!isMatch(cards[id])}
               dragging={dragId === id}
-              canMoveLeft={column.id !== 'todo'}
-              canMoveRight={column.id !== 'done'}
+              previousTitle={previous?.title}
+              nextTitle={next?.title}
+              focusDirection={
+                focusRequest?.kind === 'card' && focusRequest.id === id ? focusRequest.direction : undefined
+              }
+              onFocusHandled={onFocusHandled}
               onDragStart={() => onDragStart(id)}
               onDragEnd={onDragEnd}
               onDragOver={(event) => {
@@ -76,7 +97,7 @@ export default function Column({
       </div>
 
       <button className="add-btn" onClick={onAdd}>
-        + Add a card
+        + Add a card <span className="visually-hidden">to {column.title}</span>
       </button>
     </section>
   );

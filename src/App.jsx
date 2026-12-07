@@ -11,6 +11,11 @@ export default function App() {
   const [editor, setEditor] = useState(null); // { column, card? }
   const [dragId, setDragId] = useState(null);
   const [dropTarget, setDropTarget] = useState(null); // { col, index }
+  // A polite status message after each change, and where keyboard focus should
+  // land next, so moving or deleting a card never leaves focus on <body>.
+  const [announcement, setAnnouncement] = useState('');
+  const [focusRequest, setFocusRequest] = useState(null); // { kind: 'card', id, direction } | { kind: 'column', column }
+  const clearFocusRequest = useCallback(() => setFocusRequest(null), []);
 
   useEffect(() => saveBoard(board), [board]);
 
@@ -20,6 +25,9 @@ export default function App() {
   }, [theme]);
 
   const { total, done, percent } = stats(board);
+  const matchCount = query.trim()
+    ? Object.values(board.cards).filter((card) => matches(card, query)).length
+    : null;
 
   const endDrag = useCallback(() => {
     setDragId(null);
@@ -35,12 +43,27 @@ export default function App() {
 
   const moveByStep = (id, from, step) => {
     const next = COLUMNS[COLUMNS.findIndex((c) => c.id === from) + step];
-    if (next) dispatch({ type: 'move', id, to: next.id, index: board.order[next.id].length });
+    if (!next) return;
+    dispatch({ type: 'move', id, to: next.id, index: board.order[next.id].length });
+    setAnnouncement(`Moved “${board.cards[id].title}” to ${next.title}.`);
+    setFocusRequest({ kind: 'card', id, direction: step > 0 ? 'next' : 'previous' });
+  };
+
+  const handleDelete = (id, column) => {
+    const title = board.cards[id]?.title ?? 'card';
+    dispatch({ type: 'delete', id });
+    setAnnouncement(`Deleted “${title}”.`);
+    setFocusRequest({ kind: 'column', column });
   };
 
   const handleSave = (values) => {
-    if (editor.card) dispatch({ type: 'update', id: editor.card.id, changes: values });
-    else dispatch({ type: 'add', column: editor.column, card: values });
+    if (editor.card) {
+      dispatch({ type: 'update', id: editor.card.id, changes: values });
+      setAnnouncement(`Saved “${values.title}”.`);
+    } else {
+      dispatch({ type: 'add', column: editor.column, card: values });
+      setAnnouncement(`Added “${values.title}” to ${COLUMNS.find((c) => c.id === editor.column).title}.`);
+    }
     setEditor(null);
   };
 
@@ -86,7 +109,15 @@ export default function App() {
         <div className="progress-text">
           <strong>{percent}%</strong> complete · {done} of {total} tasks done
         </div>
-        <div className="progress-track" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-label="Tasks done"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={`${percent}%, ${done} of ${total} tasks`}
+        >
           <div className="progress-fill" style={{ width: `${percent}%` }} />
         </div>
       </section>
@@ -107,11 +138,17 @@ export default function App() {
             onDrop={handleDrop}
             onAdd={() => setEditor({ column: column.id })}
             onEdit={(card) => setEditor({ column: column.id, card })}
-            onDelete={(id) => dispatch({ type: 'delete', id })}
+            onDelete={(id) => handleDelete(id, column.id)}
             onMove={moveByStep}
+            focusRequest={focusRequest}
+            onFocusHandled={clearFocusRequest}
           />
         ))}
       </main>
+
+      <p className="visually-hidden" role="status">
+        {matchCount === null ? announcement : `${matchCount} of ${total} cards match “${query.trim()}”.`}
+      </p>
 
       <footer className="footer">
         Built with React + Vite · Your board is saved in this browser
